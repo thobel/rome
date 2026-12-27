@@ -1,0 +1,42 @@
+namespace rome
+
+test "default layout centers the board below the header" {
+    let rng = std.rand.seeded(42)
+    let board = game.Board.random(8, 8, mut rng)?
+    let grid = layout(board, 800.0, 600.0)
+    assert grid.size == 62.0
+    assert grid.x == 152.0 && grid.y == 80.0
+    let tiny = layout(board, 10.0, 20.0)
+    assert tiny.size == 1.0
+}
+
+test "mouse coordinates track the rectangles after resizing" {
+    let rng = std.rand.seeded(42)
+    let board = game.Board.random(2, 5, mut rng)?
+    let windows: Vec<(f32, f32)> = [(800.0, 600.0), (1000.0, 500.0), (234.0, 720.0)]
+    for (width, height) in windows {
+        let grid = layout(board, width, height)
+        for row in 0..board.rows() {
+            for column in 0..board.columns() {
+                let p = game.Position { row, column }
+                let rect = rectangle(grid, p)
+                let center = Point { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 }
+                assert hit_test(grid, board, center) == .Some(p)
+            }
+        }
+        let x = grid.x
+        let y = grid.y
+        assert hit_test(grid, board, Point { x, y }) == .Some(game.Position { row: 0, column: 0 })
+        assert hit_test(grid, board, Point { x: x - 1.0, y }).is_none()
+        assert hit_test(grid, board, Point { x, y: y - 1.0 }).is_none()
+        assert hit_test(grid, board, Point { x: x + grid.size * 5.0, y }).is_none()
+        assert hit_test(grid, board, Point { x, y: y + grid.size * 2.0 }).is_none()
+    }
+}
+
+test "winner text uses the owner even when the other player is active" {
+    assert status(0, .None) == "Active player: Blue"
+    assert status(1, .None) == "Active player: Red"
+    assert status(1, .Some(0)) == "Blue wins! Press Enter to exit."
+    assert status(0, .Some(1)) == "Red wins! Press Enter to exit."
+}

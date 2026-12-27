@@ -1,0 +1,41 @@
+namespace rome
+
+@derive(Copy)
+priv struct Layout { size: f32, x: f32, y: f32 }
+
+priv fn layout(board: game.Board, width: f32, height: f32) -> Layout {
+    let rows = board.rows().to_f32()
+    let columns = board.columns().to_f32()
+    let padding: f32 = 24.0
+    let header: f32 = 56.0
+    let available_width = width - padding * 2.0
+    let available_height = height - padding * 2.0 - header
+    let size = std.num.max(1.0, std.num.min(available_width / columns, available_height / rows))
+    Layout {
+        size
+        x: (width - size * columns) / 2.0
+        y: (height + header - size * rows) / 2.0
+    }
+}
+
+priv fn rectangle(grid: Layout, p: game.Position) -> Rectangle {
+    Rectangle {
+        x: grid.x + p.column.to_f32() * grid.size
+        y: grid.y + p.row.to_f32() * grid.size
+        width: grid.size
+        height: grid.size
+    }
+}
+
+priv fn hit_test(grid: Layout, board: game.Board, point: Point) -> Option<game.Position> {
+    // Test the drawn edges before subtraction can round a boundary point inward.
+    let right = grid.x + grid.size * board.columns().to_f32()
+    let bottom = grid.y + grid.size * board.rows().to_f32()
+    if point.x < grid.x || point.y < grid.y || point.x >= right || point.y >= bottom {
+        return .None
+    }
+    let x = point.x - grid.x
+    let y = point.y - grid.y
+    let p = game.Position { row: (y / grid.size).to_i32(), column: (x / grid.size).to_i32() }
+    if board.tile(p).is_some() { .Some(p) } else { .None }
+}

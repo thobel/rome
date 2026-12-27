@@ -1,0 +1,175 @@
+namespace game
+
+priv fn selection_game(player: i32) -> Session fails { InvalidBoard } {
+    Session.new(Board.new(3, 5, [
+        blue(1), blue(1), red(1), red(1), red(1)
+        blue(1), red(1), blue(1), red(1), red(1)
+        blue(1), blue(1), red(1), blue(1), red(1)
+    ], player)?)
+}
+
+test "only current player can select a source and escape resets any selection" {
+    for player in 0i32..2 {
+        let session = selection_game(player)?
+        let source = at(1, 2 - player)
+        let enemy = at(1, 1 + player)
+        session.clear()
+        assert !session.select(enemy)
+        assert session.selection() == Selection {}
+        assert session.select(source)
+        assert session.selection().source() == .Some(source)
+        assert session.selection().target().is_none()
+        session.clear()
+        assert session.selection() == Selection {}
+        assert session.select(source)
+        assert session.select(enemy)
+        session.clear()
+        assert session.selection() == Selection {}
+        assert session.board().active_player() == player
+        assert !session.select(enemy)
+        assert session.select(source)
+    }
+}
+
+test "orthogonal targets in all four directions may replace each other" {
+    let session = selection_game(0)?
+    let source = at(1, 2)
+    assert session.select(source)
+    for p in [at(0, 2), at(2, 2), at(1, 1), at(1, 3)] {
+        assert session.select(p)
+        assert session.selection().source() == .Some(source)
+        assert session.selection().target() == .Some(p)
+    }
+}
+
+test "invalid input preserves empty, partial and complete selections" {
+    let session = selection_game(0)?
+    let outside = [at(-1, 0), at(0, -1), at(3, 0), at(0, 5), at(std.i32.MIN, std.i32.MAX)]
+    for p in outside { assert !session.select(p) }
+    assert session.selection() == Selection {}
+    assert session.select(at(1, 2))
+    for p in [at(0, 3), at(1, 4), at(1, 2), at(0, 1)] {
+        let before = session.selection()
+        assert !session.select(p)
+        assert session.selection() == before
+        assert session.select(at(1, 1))
+        let ready = session.selection()
+        assert !session.select(p)
+        assert session.selection() == ready
+        for invalid in outside {
+            assert !session.select(invalid)
+            assert session.selection() == ready
+        }
+        session.clear()
+        assert session.select(at(1, 2))
+    }
+    session.resolve() { => 1 }
+    assert session.selection().source() == .Some(at(1, 2))
+}
+
+test "passing at any selection stage clears the action and switches player" {
+    for player in 0i32..2 {
+        for clicks in 0..3 {
+            let session = Session.new(Board.new(1, 2, [blue(1), red(1)], player)?)
+            if clicks >= 1 { assert session.select(at(0, player)) }
+            if clicks == 2 { assert session.select(at(0, 1 - player)) }
+            assert session.end_turn() == 1 - player
+            assert session.board().active_player() == 1 - player
+            assert session.selection() == Selection {}
+            session.resolve() { => 1 }
+            assert session.board().tile(at(0, 0)) == .Some(blue(1))
+            assert session.board().tile(at(0, 1)) == .Some(red(1))
+            assert session.select(at(0, 1 - player))
+        }
+    }
+}
+
+test "friendly transfers leave one behind, including red moves" {
+    let cases: Vec<(i32, i32, i32)> = [(0, 0, 0), (1, 2, 0), (2, 0, 1), (3, 2, 2)]
+    for player in 0i32..2 {
+        for (start, end, moved) in cases {
+            let tiles: Vec<Tile> = [Tile { player, units: start }, Tile { player, units: end }]
+            let session = Session.new(Board.new(1, 2, move tiles, player)?)
+            assert session.select(at(0, 0))
+            assert session.select(at(0, 1))
+            session.resolve() { => 1 }
+            assert session.board().tile(at(0, 0)) == .Some(Tile { player, units: start - moved })
+            assert session.board().tile(at(0, 1)) == .Some(Tile { player, units: end + moved })
+            assert session.selection() == Selection {}
+        }
+    }
+}
+
+test "capture uses the selected positions on a rectangular board without rolling against zero" {
+    let session = Session.new(Board.new(2, 3, [
+        blue(1), blue(1), blue(4)
+        red(1), red(1), red(0)
+    ], 0)?)
+    assert session.select(at(0, 2))
+    assert session.select(at(1, 2))
+    session.resolve() { => 1 }
+    assert session.board().tile(at(0, 2)) == .Some(blue(1))
+    assert session.board().tile(at(1, 2)) == .Some(blue(3))
+    assert session.board().totals() == Totals { blue: 6, red: 2 }
+}
+
+test "attack wave uses the original count after two losses" {
+    let session = Session.new(Board.new(1, 2, [blue(4), red(3)], 0)?)
+    assert session.select(at(0, 0))
+    assert session.select(at(0, 1))
+    let dice: Vec<i32> = [1, 6, 1, 6, 6, 1, 6, 1]
+    let next: u64 = 0
+    session.resolve() {
+        let result = dice[next]
+        next += 1
+        result
+    }
+    assert next == 8
+    assert session.board().tile(at(0, 0)) == .Some(blue(2))
+    assert session.board().tile(at(0, 1)) == .Some(red(1))
+    assert session.selection() == Selection {}
+}
+
+test "defender wins ties and holds the tile" {
+    let session = Session.new(Board.new(1, 2, [blue(1), red(2)], 0)?)
+    assert session.select(at(0, 0))
+    assert session.select(at(0, 1))
+    session.resolve() { => 3 }
+    assert session.board().tile(at(0, 0)) == .Some(blue(0))
+    assert session.board().tile(at(0, 1)) == .Some(red(2))
+    assert session.board().totals().winner.is_none()
+}
+
+test "capture rewards cycle in row order before switching player and apply once" {
+    let session = Session.new(Board.new(2, 2, [blue(6), red(5), red(2), blue(0)], 0)?)
+    assert session.select(at(0, 0))
+    assert session.select(at(0, 1))
+    let count: i32 = 0
+    session.resolve() {
+        count += 1
+        if count % 2 == 1 { 6 } else { 1 }
+    }
+    assert count == 10
+    assert session.board().totals() == Totals { blue: 6, red: 2 }
+    assert session.end_turn() == 1
+    assert session.board().tile(at(0, 0)) == .Some(blue(3))
+    assert session.board().tile(at(0, 1)) == .Some(blue(7))
+    assert session.board().tile(at(1, 0)) == .Some(red(2))
+    assert session.board().tile(at(1, 1)) == .Some(blue(1))
+    assert session.end_turn() == 0
+    assert session.board().totals() == Totals { blue: 11, red: 2 }
+}
+
+test "a capture with one survivor leaves an owned zero and ends the game" {
+    let session = Session.new(Board.new(1, 2, [blue(1), red(1)], 0)?)
+    assert session.select(at(0, 0))
+    assert session.select(at(0, 1))
+    let next = 7i32
+    session.resolve() {
+        next -= 1
+        next
+    }
+    assert session.board().tile(at(0, 0)) == .Some(blue(1))
+    assert session.board().tile(at(0, 1)) == .Some(blue(0))
+    assert session.board().totals().winner == .Some(0)
+}

@@ -1,0 +1,58 @@
+namespace rome
+
+priv const WHITE: Color = Color { r: 255, g: 255, b: 255 }
+priv const BLACK: Color = Color { r: 0, g: 0, b: 0 }
+priv const DARK_GRAY: Color = Color { r: 80, g: 80, b: 80 }
+priv const BLUE: Color = Color { r: 0, g: 121, b: 241 }
+priv const RED: Color = Color { r: 230, g: 41, b: 55 }
+priv const YELLOW: Color = Color { r: 253, g: 249, b: 0 }
+priv const GREEN: Color = Color { r: 0, g: 228, b: 48 }
+
+priv fn status(active: i32, winner: Option<i32>) -> str {
+    let player = winner ?? active
+    let name = if player == 0 { "Blue" } else { "Red" }
+    if winner.is_some() { "$name wins! Press Enter to exit." } else { "Active player: $name" }
+}
+
+priv fn draw_frame(session: game.Session, grid: Layout, totals: game.Totals)
+    needs { Raylib } fails { std.Malformed } {
+    let board = session.board()
+    Raylib.begin_drawing()
+    defer Raylib.end_drawing()
+    Raylib.clear_background(DARK_GRAY)
+
+    // All dynamic C strings expire together after this frame.
+    provide { std.mem.Arena } {
+        let title = status(board.active_player(), totals.winner)
+        let counts = "Blue units: ${totals.blue}    Red units: ${totals.red}"
+        Raylib.draw_text(std.ffi.CStr.from_str(title)?, 24, 16, 20, WHITE)
+        Raylib.draw_text(std.ffi.CStr.from_str(counts)?, 24, 42, 18, WHITE)
+
+        let size = std.num.clamp(grid.size * 0.4, 1.0, 32.0).to_i32().to_f32()
+        let font = Raylib.default_font()
+        for row in 0..board.rows() {
+            for column in 0..board.columns() {
+                let p = game.Position { row, column }
+                let .Some(tile) = board.tile(p) else { continue }
+                let rect = rectangle(grid, p)
+                Raylib.fill(rect, if tile.player == 0 { BLUE } else { RED })
+                Raylib.border(rect, 1.0, BLACK)
+                let label = std.ffi.CStr.from_str("${tile.units}")?
+                let measured = Raylib.measure(font, label, size, 1.0)
+                let point = Point {
+                    x: rect.x + (grid.size - measured.x) / 2.0
+                    y: rect.y + (grid.size - measured.y) / 2.0
+                }
+                Raylib.label(font, label, point, size, 1.0, WHITE)
+            }
+        }
+    }
+
+    let thickness = std.num.min(3.0, grid.size / 2.0)
+    if session.selection().source() is .Some(p) {
+        Raylib.border(rectangle(grid, p), thickness, YELLOW)
+    }
+    if session.selection().target() is .Some(p) {
+        Raylib.border(rectangle(grid, p), thickness, GREEN)
+    }
+}

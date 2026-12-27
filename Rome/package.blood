@@ -1,0 +1,18 @@
+Package {
+    name: "rome"
+    entry: "rome.main"
+    deps: [Dep { name: "game" }]
+    ffi: Ffi {
+        symbols: [
+            "SetConfigFlags", "InitWindow", "CloseWindow", "WindowShouldClose"
+            "SetExitKey", "SetTargetFPS", "GetScreenWidth", "GetScreenHeight"
+            "IsKeyPressed", "IsKeyDown", "IsMouseButtonPressed", "GetMousePosition"
+            "BeginDrawing", "EndDrawing", "ClearBackground", "DrawText"
+            "DrawRectangleRec", "DrawRectangleLinesEx", "GetFontDefault", "MeasureTextEx", "DrawTextEx"
+        ]
+        common: Link { libs: ["raylib"] }
+        macos: Link {
+            lib_dirs: ["lib"]
+        }
+    }
+}

@@ -1,0 +1,77 @@
+namespace game
+
+@derive(Copy, Eq, Show)
+pub struct Tile { player: i32, units: i32 }
+
+@derive(Copy, Eq, Show)
+pub struct Position { row: i32, column: i32 }
+
+@derive(Copy, Eq, Show)
+pub enum InvalidBoard { Rows, Columns, Player, Tiles }
+
+pub struct Board {
+    priv rows: i32
+    priv columns: i32
+    priv active_player: i32
+    priv tiles: Vec<Tile>
+}
+
+priv fn area(rows: i32, columns: i32) -> u64 fails { InvalidBoard } {
+    if rows <= 0 { fail .Rows }
+    if columns <= 0 { fail .Columns }
+    rows.to_u64() * columns.to_u64()
+}
+
+pub fn Board.new(rows: i32, columns: i32, move tiles: Vec<Tile>, active_player: i32) -> Board fails { InvalidBoard } {
+    if active_player < 0 || active_player > 1 { fail .Player }
+    if tiles.len() != area(rows, columns)? { fail .Tiles }
+    for tile in tiles {
+        if tile.player < 0 || tile.player > 1 || tile.units < 0 { fail .Tiles }
+    }
+    Board { rows, columns, active_player, tiles: move tiles }
+}
+
+pub fn Board.random(rows: i32, columns: i32, mut rng: std.rand.Rng) -> Board fails { InvalidBoard } {
+    let tiles: Vec<Tile> = Vec.with_capacity(area(rows, columns)?)
+    for _ in 0..rows {
+        for _ in 0..columns {
+            tiles.push(Tile { player: rng.range_i32(0, 2), units: rng.range_i32(1, 5) })
+        }
+    }
+    Board { rows, columns, active_player: 0, tiles: move tiles }
+}
+
+pub fn Board.rows(board: Board) -> i32 { board.rows }
+pub fn Board.columns(board: Board) -> i32 { board.columns }
+pub fn Board.active_player(board: Board) -> i32 { board.active_player }
+
+priv fn offset(board: Board, p: Position) -> u64 {
+    p.row.to_u64() * board.columns.to_u64() + p.column.to_u64()
+}
+
+pub fn Board.tile(board: Board, p: Position) -> Option<Tile> {
+    if p.row < 0 || p.row >= board.rows || p.column < 0 || p.column >= board.columns {
+        return .None
+    }
+    .Some(board.tiles[offset(board, p)])
+}
+
+@derive(Copy, Eq, Show)
+pub struct Totals {
+    blue: i64 = 0
+    red: i64 = 0
+    winner: Option<i32> = .None
+}
+
+pub fn Board.totals(board: Board) -> Totals {
+    let totals = Totals {}
+    let first = board.tiles[0].player
+    totals.winner = .Some(first)
+    for tile in board.tiles {
+        if tile.player == 0 { totals.blue += tile.units.to_i64() }
+        else { totals.red += tile.units.to_i64() }
+        // A player with empty territory is still in the game.
+        if tile.player != first { totals.winner = .None }
+    }
+    totals
+}

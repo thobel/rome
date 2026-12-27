@@ -1,0 +1,25 @@
+# Blood build output and local Raylib runtime
+.blood/
+/rome-grid
+/Rome/lib/
+
+# Editor settings
+.idea/
+# VS Code local state; retain shared project configuration
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+.history/
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Operating system files
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini

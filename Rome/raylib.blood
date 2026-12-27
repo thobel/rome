@@ -1,0 +1,48 @@
+namespace rome
+
+@repr(C) @derive(Copy)
+priv struct Point { x: f32, y: f32 }
+
+@repr(C) @derive(Copy)
+priv struct Rectangle { x: f32, y: f32, width: f32, height: f32 }
+
+@repr(C) @derive(Copy)
+priv struct Color { r: u8, g: u8, b: u8, a: u8 = 255 }
+
+// Raylib owns the default font and the two arrays it points to.
+@repr(C) @derive(Copy)
+priv struct Texture { id: u32, width: i32, height: i32, mipmaps: i32, format: i32 }
+
+@repr(C) @derive(Copy)
+priv struct Font {
+    base_size: i32
+    glyph_count: i32
+    glyph_padding: i32
+    texture: Texture
+    rectangles: std.ffi.Ptr<u8>
+    glyphs: std.ffi.Ptr<u8>
+}
+
+priv extern service Raylib {
+    fn set_config_flags(flags: u32) = "SetConfigFlags"
+    fn init_window(width: i32, height: i32, title: std.ffi.CStr) = "InitWindow"
+    fn close_window() = "CloseWindow"
+    fn window_should_close() -> bool = "WindowShouldClose"
+    fn set_exit_key(key: i32) = "SetExitKey"
+    fn set_target_fps(fps: i32) = "SetTargetFPS"
+    fn screen_width() -> i32 = "GetScreenWidth"
+    fn screen_height() -> i32 = "GetScreenHeight"
+    fn key_pressed(key: i32) -> bool = "IsKeyPressed"
+    fn key_down(key: i32) -> bool = "IsKeyDown"
+    fn mouse_pressed(button: i32) -> bool = "IsMouseButtonPressed"
+    fn mouse_position() -> Point = "GetMousePosition"
+    fn begin_drawing() = "BeginDrawing"
+    fn end_drawing() = "EndDrawing"
+    fn clear_background(move color: Color) = "ClearBackground"
+    fn draw_text(text: std.ffi.CStr, x: i32, y: i32, size: i32, move color: Color) = "DrawText"
+    fn fill(move rect: Rectangle, move color: Color) = "DrawRectangleRec"
+    fn border(move rect: Rectangle, width: f32, move color: Color) = "DrawRectangleLinesEx"
+    fn default_font() -> Font = "GetFontDefault"
+    fn measure(move font: Font, text: std.ffi.CStr, size: f32, spacing: f32) -> Point = "MeasureTextEx"
+    fn label(move font: Font, text: std.ffi.CStr, move point: Point, size: f32, spacing: f32, move color: Color) = "DrawTextEx"
+}

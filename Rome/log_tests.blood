@@ -1,0 +1,10 @@
+namespace rome
+
+test "log retention only considers daily Rome log names" {
+    assert daily_log("rome-20261227.log")
+    assert !daily_log("rome-2026122x.log")
+    assert !daily_log("rome-20261227.txt")
+    assert !daily_log("rome-20261227.log.bak")
+    assert !daily_log("test-20261227.log")
+    assert !daily_log("rome-.log")
+}
