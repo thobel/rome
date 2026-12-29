@@ -16,6 +16,12 @@ pub struct Board {
     priv tiles: Vec<Tile>
 }
 
+priv fn adjacent(a: Position, b: Position) -> bool {
+    let row_distance = (a.row.to_i64() - b.row.to_i64()).abs()
+    let column_distance = (a.column.to_i64() - b.column.to_i64()).abs()
+    row_distance + column_distance == 1
+}
+
 priv fn area(rows: i32, columns: i32) -> u64 fails { InvalidBoard } {
     if rows <= 0 { fail .Rows }
     if columns <= 0 { fail .Columns }
@@ -54,6 +60,67 @@ pub fn Board.tile(board: Board, p: Position) -> Option<Tile> {
         return .None
     }
     .Some(board.tiles[offset(board, p)])
+}
+
+priv fn attack(mut source: Tile, mut target: Tile, roll: () -> i32) -> i32 {
+    let defenders = target.units
+    // The wave length is fixed before the first casualty. Ties favor the defender.
+    let attacks = source.units
+    for _ in 0..attacks {
+        if target.units == 0 { break }
+        let attacker = roll()
+        if attacker > roll() { target.units -= 1 }
+        else { source.units -= 1 }
+    }
+    if source.units > 0 && target.units == 0 {
+        target = Tile { player: source.player, units: source.units - 1 }
+        source.units = 1
+        return defenders
+    }
+    0
+}
+
+priv fn transfer(mut source: Tile, mut target: Tile) {
+    target.units += source.units - 1
+    source.units = 1
+}
+
+pub fn Board.advance(mut board: Board, from: Position, to: Position, roll: () -> i32) -> i32 {
+    if !adjacent(from, to) { return 0 }
+    let .Some(source) = board.tile(from) else { return 0 }
+    let .Some(target) = board.tile(to) else { return 0 }
+    if source.player != board.active_player || source.units < 2 { return 0 }
+
+    let captured = 0
+    if source.player != target.player {
+        captured = attack(mut source, mut target, roll)
+    } else {
+        transfer(mut source, mut target)
+    }
+    board.tiles[offset(board, from)] = source
+    board.tiles[offset(board, to)] = target
+    captured
+}
+
+pub fn Board.end_turn(mut board: Board, reinforcements: i32) -> i32 {
+    let player = board.active_player
+    let owns_tiles = for tile in board.tiles {
+        if tile.player == player { break true }
+    } else { false }
+    if owns_tiles {
+        let remaining = reinforcements
+        while remaining > 0 {
+            for tile in mut board.tiles {
+                if tile.player == player {
+                    tile.units += 1
+                    remaining -= 1
+                    if remaining == 0 { break }
+                }
+            }
+        }
+    }
+    board.active_player = 1 - player
+    board.active_player
 }
 
 @derive(Copy, Eq, Show)

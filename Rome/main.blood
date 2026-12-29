@@ -5,23 +5,27 @@ priv const ESCAPE: i32 = 256
 priv const ENTER: i32 = 257
 priv const LEFT_CONTROL: i32 = 341
 priv const RIGHT_CONTROL: i32 = 345
+priv const HIGHLIGHT_SECONDS: f64 = 0.25
 
 priv fn should_quit() -> bool needs { Raylib } {
     Raylib.window_should_close() ||
         (Raylib.key_pressed('Q') && (Raylib.key_down(LEFT_CONTROL) || Raylib.key_down(RIGHT_CONTROL)))
 }
 
-priv fn handle_input(mut session: game.Session, grid: Layout, mut totals: game.Totals) needs { Raylib } {
+priv fn handle_input(mut session: game.Session, grid: Layout) -> Option<f64> needs { Raylib } {
     if Raylib.key_pressed(ESCAPE) {
         session.clear()
     } else if Raylib.key_pressed('N') {
         let _ = session.end_turn()
-        totals = session.board().totals()
     } else if Raylib.mouse_pressed(0) {
         if hit_test(grid, session.board(), Raylib.mouse_position()) is .Some(p) {
             let _ = session.select(p)
+            if session.selection().target().is_some() {
+                return .Some(Raylib.time() + HIGHLIGHT_SECONDS)
+            }
         }
     }
+    .None
 }
 
 pub fn main() needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, std.Malformed, game.InvalidBoard } {
@@ -33,22 +37,22 @@ pub fn main() needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, std.M
         Raylib.init_window(800, 600, c"Rome - Blood Grid Strategy")
         defer Raylib.close_window()
         Raylib.set_exit_key(0)
-        Raylib.set_target_fps(10)
+        Raylib.set_target_fps(60)
 
-        let totals = session.board().totals()
+        let pending: Option<f64> = .None
         while !should_quit() {
             let grid = layout(session.board(), Raylib.screen_width().to_f32(), Raylib.screen_height().to_f32())
-            if totals.winner.is_some() {
+            if pending is .Some(deadline) {
+                if Raylib.time() >= deadline {
+                    session.resolve() { => rng.range_i32(1, 7) }
+                    pending = .None
+                }
+            } else if session.board().totals().winner.is_some() {
                 if Raylib.key_pressed(ENTER) { break }
             } else {
-                handle_input(mut session, grid, mut totals)
+                pending = handle_input(mut session, grid)
             }
-            // Show both borders for one frame before resolving the move.
-            draw_frame(session, grid, totals)?
-            if session.selection().target().is_some() {
-                session.resolve() { => rng.range_i32(1, 7) }
-                totals = session.board().totals()
-            }
+            draw_frame(session, grid)?
         }
     }
 }

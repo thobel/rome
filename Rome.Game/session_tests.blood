@@ -100,6 +100,31 @@ test "friendly transfers leave one behind, including red moves" {
     }
 }
 
+test "zero- and one-unit sources cannot attack or move" {
+    for units in [0i32, 1] {
+        let attack = Session.new(Board.new(1, 2, [blue(units), red(1)], 0)?)
+        assert attack.select(at(0, 0))
+        assert attack.select(at(0, 1))
+        let rolls: i32 = 0
+        attack.resolve() {
+            rolls += 1
+            6
+        }
+        assert rolls == 0
+        assert attack.board().tile(at(0, 0)) == .Some(blue(units))
+        assert attack.board().tile(at(0, 1)) == .Some(red(1))
+        assert attack.selection() == Selection {}
+
+        let transfer = Session.new(Board.new(1, 2, [blue(units), blue(3)], 0)?)
+        assert transfer.select(at(0, 0))
+        assert transfer.select(at(0, 1))
+        transfer.resolve() { => 6 }
+        assert transfer.board().tile(at(0, 0)) == .Some(blue(units))
+        assert transfer.board().tile(at(0, 1)) == .Some(blue(3))
+        assert transfer.selection() == Selection {}
+    }
+}
+
 test "capture uses the selected positions on a rectangular board without rolling against zero" {
     let session = Session.new(Board.new(2, 3, [
         blue(1), blue(1), blue(4)
@@ -131,7 +156,7 @@ test "attack wave uses the original count after two losses" {
 }
 
 test "defender wins ties and holds the tile" {
-    let session = Session.new(Board.new(1, 2, [blue(1), red(2)], 0)?)
+    let session = Session.new(Board.new(1, 2, [blue(2), red(2)], 0)?)
     assert session.select(at(0, 0))
     assert session.select(at(0, 1))
     session.resolve() { => 3 }
@@ -161,14 +186,17 @@ test "capture rewards cycle in row order before switching player and apply once"
 }
 
 test "a capture with one survivor leaves an owned zero and ends the game" {
-    let session = Session.new(Board.new(1, 2, [blue(1), red(1)], 0)?)
+    let session = Session.new(Board.new(1, 2, [blue(2), red(1)], 0)?)
     assert session.select(at(0, 0))
     assert session.select(at(0, 1))
-    let next = 7i32
+    let dice: Vec<i32> = [1, 6, 6, 1]
+    let next: u64 = 0
     session.resolve() {
-        next -= 1
-        next
+        let result = dice[next]
+        next += 1
+        result
     }
+    assert next == 4
     assert session.board().tile(at(0, 0)) == .Some(blue(1))
     assert session.board().tile(at(0, 1)) == .Some(blue(0))
     assert session.board().totals().winner == .Some(0)

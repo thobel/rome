@@ -30,6 +30,7 @@ priv extern service Raylib {
     fn window_should_close() -> bool = "WindowShouldClose"
     fn set_exit_key(key: i32) = "SetExitKey"
     fn set_target_fps(fps: i32) = "SetTargetFPS"
+    fn time() -> f64 = "GetTime"
     fn screen_width() -> i32 = "GetScreenWidth"
     fn screen_height() -> i32 = "GetScreenHeight"
     fn key_pressed(key: i32) -> bool = "IsKeyPressed"

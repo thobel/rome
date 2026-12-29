@@ -5,7 +5,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "SetConfigFlags", "InitWindow", "CloseWindow", "WindowShouldClose"
-            "SetExitKey", "SetTargetFPS", "GetScreenWidth", "GetScreenHeight"
+            "SetExitKey", "SetTargetFPS", "GetTime", "GetScreenWidth", "GetScreenHeight"
             "IsKeyPressed", "IsKeyDown", "IsMouseButtonPressed", "GetMousePosition"
             "BeginDrawing", "EndDrawing", "ClearBackground", "DrawText"
             "DrawRectangleRec", "DrawRectangleLinesEx", "GetFontDefault", "MeasureTextEx", "DrawTextEx"

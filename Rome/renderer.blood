@@ -14,9 +14,10 @@ priv fn status(active: i32, winner: Option<i32>) -> str {
     if winner.is_some() { "$name wins! Press Enter to exit." } else { "Active player: $name" }
 }
 
-priv fn draw_frame(session: game.Session, grid: Layout, totals: game.Totals)
+priv fn draw_frame(session: game.Session, grid: Layout)
     needs { Raylib } fails { std.Malformed } {
     let board = session.board()
+    let totals = board.totals()
     Raylib.begin_drawing()
     defer Raylib.end_drawing()
     Raylib.clear_background(DARK_GRAY)

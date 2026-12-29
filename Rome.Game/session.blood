@@ -24,11 +24,10 @@ pub fn Selection.target(selection: Selection) -> Option<Position> { selection.ta
 pub fn Session.select(mut session: Session, p: Position) -> bool {
     let .Some(tile) = session.board.tile(p) else { return false }
     if session.selection.source is .Some(source) {
-        let distance = (source.row - p.row).abs() + (source.column - p.column).abs()
-        if distance != 1 { return false }
+        if !adjacent(source, p) { return false }
         session.selection.target = .Some(p)
     } else {
-        if tile.player != session.board.active_player { return false }
+        if tile.player != session.board.active_player() { return false }
         session.selection.source = .Some(p)
     }
     true
@@ -38,55 +37,16 @@ pub fn Session.clear(mut session: Session) {
     session.selection = Selection {}
 }
 
-priv fn attack(mut source: Tile, mut target: Tile, roll: () -> i32) -> i32 {
-    let defenders = target.units
-    // The wave length is fixed before the first casualty. Ties favor the defender.
-    let attacks = source.units
-    for _ in 0..attacks {
-        if target.units == 0 { break }
-        let attacker = roll()
-        if attacker > roll() { target.units -= 1 }
-        else { source.units -= 1 }
-    }
-    if source.units > 0 && target.units == 0 {
-        target = Tile { player: source.player, units: source.units - 1 }
-        source.units = 1
-        return defenders
-    }
-    0
-}
-
 pub fn Session.resolve(mut session: Session, roll: () -> i32) {
     let .Some(from) = session.selection.source else { return }
     let .Some(to) = session.selection.target else { return }
-    let source_index = offset(session.board, from)
-    let target_index = offset(session.board, to)
-    let source = session.board.tiles[source_index]
-    let target = session.board.tiles[target_index]
-    if source.player != target.player {
-        session.reinforcements += attack(mut source, mut target, roll)
-    } else if source.units >= 2 {
-        target.units += source.units - 1
-        source.units = 1
-    }
-    session.board.tiles[source_index] = source
-    session.board.tiles[target_index] = target
+    session.reinforcements += session.board.advance(from, to, roll)
     session.clear()
 }
 
 pub fn Session.end_turn(mut session: Session) -> i32 {
-    let player = session.board.active_player
-    // Repeat in row-major order until all captured units have been awarded.
-    while session.reinforcements > 0 {
-        for tile in mut session.board.tiles {
-            if tile.player == player {
-                tile.units += 1
-                session.reinforcements -= 1
-                if session.reinforcements == 0 { break }
-            }
-        }
-    }
+    let next_player = session.board.end_turn(session.reinforcements)
+    session.reinforcements = 0
     session.clear()
-    session.board.active_player = 1 - player
-    session.board.active_player
+    next_player
 }
