@@ -5,7 +5,7 @@ directly through its C API.
 
 ## Play
 
-Use Blood 0.0.26, Make, and Raylib 6.0. From the workspace root, run
+Use Blood 0.0.28, Make, and Raylib 6.0. From the workspace root, run
 
 ```sh
 make run
@@ -42,7 +42,7 @@ Resize the window to scale the grid. Startup writes to
 
 ## Code and tests
 
-The workspace pins Blood 0.0.26. Its skill, examples and API signatures are
+The workspace pins Blood 0.0.28. Its skill, examples and API signatures are
 in [the local Blood skill](.agents/skills/blood/SKILL.md).
 
 - [Board](Rome.Game/board.blood) owns a flat vector in row-major order.
